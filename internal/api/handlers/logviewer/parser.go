@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/tidwall/gjson"
+	"github.com/MoeForge/moego/ojson"
 )
 
 type Entry struct {
@@ -97,11 +97,11 @@ func summarize(info os.FileInfo, sections []Section) Entry {
 				entry.Transport = "WebSocket"
 			}
 		case "REQUEST BODY":
-			entry.Model = gjson.Get(section.Text, "model").String()
+			entry.Model = ojson.Get(section.Text, "model").String()
 			if entry.Model == "" {
 				entry.Model = formValue(section.Text, "model")
 			}
-			if gjson.Get(section.Text, "stream").Bool() && entry.Transport != "WebSocket" {
+			if ojson.Get(section.Text, "stream").Bool() && entry.Transport != "WebSocket" {
 				entry.Transport = "Stream"
 			}
 		case "RESPONSE":
@@ -110,7 +110,7 @@ func summarize(info os.FileInfo, sections []Section) Entry {
 			entry.Transport = "WebSocket"
 			for _, line := range strings.Split(section.Text, "\n") {
 				if start := strings.Index(line, "{"); start >= 0 {
-					if model := gjson.Get(line[start:], "model").String(); model != "" && entry.Model == "" {
+					if model := ojson.Get(line[start:], "model").String(); model != "" && entry.Model == "" {
 						entry.Model = model
 					}
 				}
