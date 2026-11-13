@@ -116,11 +116,11 @@ func TestCodexExecutorCacheHelper_UsesGenericSessionHeaderAcrossFormats(t *testi
 				Model:   "gpt-5.6-sol",
 				Payload: []byte(`{"model":"gpt-5.6-sol","input":"hello"}`),
 			}
-			httpReq, body, err := executor.cacheHelper(context.Background(), from, "https://example.com/responses", req, []byte(`{"model":"gpt-5.6-sol","stream":true}`), headers)
+			httpReq, body, err := executor.cacheHelper(context.Background(), from, "https://example.com/responses", req, []byte(`{"model":"gpt-5.6-sol","stream":true}`), nil, headers)
 			if err != nil {
 				t.Fatalf("cacheHelper error: %v", err)
 			}
-			if got := gjson.GetBytes(body, "prompt_cache_key").String(); got != expectedKey {
+			if got := ojson.GetBytes(body, "prompt_cache_key").String(); got != expectedKey {
 				t.Fatalf("prompt_cache_key = %q, want %q", got, expectedKey)
 			}
 			if got := httpReq.Header.Get("Session-Id"); got != expectedKey {

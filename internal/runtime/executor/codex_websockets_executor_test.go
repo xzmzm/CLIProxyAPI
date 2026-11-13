@@ -1521,7 +1521,7 @@ func TestApplyCodexPromptCacheHeadersUsesGenericSessionHeader(t *testing.T) {
 	if err != nil {
 		t.Fatalf("applyCodexPromptCacheHeadersWithContext error: %v", err)
 	}
-	if got := gjson.GetBytes(body, "prompt_cache_key").String(); got != expectedKey {
+	if got := ojson.GetBytes(body, "prompt_cache_key").String(); got != expectedKey {
 		t.Fatalf("prompt_cache_key = %q, want %q", got, expectedKey)
 	}
 	if got := upstreamHeaders["session_id"]; len(got) != 1 || got[0] != expectedKey {
