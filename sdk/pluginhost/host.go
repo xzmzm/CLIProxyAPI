@@ -59,6 +59,9 @@ type RegisteredPluginInfo = internalpluginhost.RegisteredPluginInfo
 // RegisteredPluginMenu describes a plugin-owned resource menu entry.
 type RegisteredPluginMenu = internalpluginhost.RegisteredPluginMenu
 
+// RegisteredPluginManagementRoute describes an active plugin-owned Management API route.
+type RegisteredPluginManagementRoute = internalpluginhost.RegisteredPluginManagementRoute
+
 // AuthProviderEntry describes user-facing display metadata for one OAuth login entry.
 type AuthProviderEntry = pluginapi.AuthProviderEntry
 
@@ -231,6 +234,31 @@ func (h *Host) HasScheduler() bool {
 	return h != nil && h.inner != nil && h.inner.HasScheduler()
 }
 
+// HasSessionBindingAdvisor reports whether any active plugin advises native session affinity
+// new/replacement bindings without acting as a full scheduler.
+func (h *Host) HasSessionBindingAdvisor() bool {
+	return h != nil && h.inner != nil && h.inner.HasSessionBindingAdvisor()
+}
+
+// AdviseSessionBinding asks active session-binding advisor plugins for a preferred candidate ID
+// when native session affinity creates or replaces a binding.
+func (h *Host) AdviseSessionBinding(ctx context.Context, req pluginapi.SchedulerPickRequest) (pluginapi.SchedulerPickResponse, bool, error) {
+	if h == nil || h.inner == nil {
+		return pluginapi.SchedulerPickResponse{}, false, nil
+	}
+	return h.inner.AdviseSessionBinding(ctx, req)
+}
+
+// AdviseSessionBindingWithOutcome asks active session-binding advisor plugins for a preferred
+// candidate ID and optionally returns a private single-use reporter for the originating advisor
+// when it opted into outcome notifications.
+func (h *Host) AdviseSessionBindingWithOutcome(ctx context.Context, req pluginapi.SchedulerPickRequest) (pluginapi.SchedulerPickResponse, bool, func(result string, selectionID string), error) {
+	if h == nil || h.inner == nil {
+		return pluginapi.SchedulerPickResponse{}, false, nil, nil
+	}
+	return h.inner.AdviseSessionBindingWithOutcome(ctx, req)
+}
+
 // SchedulerWantsAcrossPriorities reports whether any active scheduler opted into receiving
 // candidates across all priority tiers.
 func (h *Host) SchedulerWantsAcrossPriorities() bool {
@@ -361,6 +389,7 @@ func registryModelToPluginModel(model *internalregistry.ModelInfo) ModelInfo {
 		SupportedInputModalities:   cloneStringSlice(model.SupportedInputModalities),
 		SupportedOutputModalities:  cloneStringSlice(model.SupportedOutputModalities),
 		Thinking:                   thinkingSupportToPlugin(model.Thinking),
+		SupportsDecisions:          model.SupportsDecisions,
 		UserDefined:                model.UserDefined,
 	}
 }

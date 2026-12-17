@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -229,5 +230,32 @@ func TestProviderHeaderSessionUUID(t *testing.T) {
 	}
 	if got := ProviderHeaderSessionUUID("codex", nil); got != "" {
 		t.Fatalf("nil-header session UUID = %q, want empty", got)
+	}
+}
+
+func TestScopeAntigravitySessionIDForAuth_EmptyAuthHashesNonInt64(t *testing.T) {
+	t.Parallel()
+
+	for _, raw := range []string{
+		"raw-session-abc",
+		"  raw-session-abc  ",
+		"550e8400-e29b-41d4-a716-446655440000",
+		"+123",
+		"00123",
+		"99999999999999999999999999",
+	} {
+		trimmed := strings.TrimSpace(raw)
+		got := ScopeAntigravitySessionIDForAuth("", raw)
+		want := HashAntigravitySessionID([]byte(trimmed))
+		if got != want {
+			t.Fatalf("ScopeAntigravitySessionIDForAuth(%q, %q) = %q, want %q", "", raw, got, want)
+		}
+		assertSignedInt64SessionID(t, "ScopeAntigravitySessionIDForAuth(empty auth, non-int64)", got)
+	}
+
+	for _, canonical := range []string{"-987654321", "0", "1234567890", "-9223372036854775808", "9223372036854775807"} {
+		if got := ScopeAntigravitySessionIDForAuth("", "  "+canonical+"  "); got != canonical {
+			t.Fatalf("ScopeAntigravitySessionIDForAuth(%q, %q) = %q, want %q", "", canonical, got, canonical)
+		}
 	}
 }

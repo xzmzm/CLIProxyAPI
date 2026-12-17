@@ -201,6 +201,16 @@ func registerRPCPluginWithOutcome(ctx context.Context, host *Host, id string, cl
 	if resp.Capabilities.SchedulerContinuity {
 		plugin.Capabilities.SchedulerContinuity = adapter
 	}
+	if schemaVersion >= pluginabi.SchemaVersionSessionBindingAdvisor && resp.Capabilities.SessionBindingAdvisor {
+		plugin.Capabilities.SessionBindingAdvisor = adapter
+		if resp.Capabilities.SchedulerPickCancel {
+			adapter.schedulerPickCancel = true
+			plugin.Capabilities.SchedulerPickCancel = true
+		}
+		if schemaVersion >= pluginabi.SchemaVersionSessionBindingOutcomeObserver && resp.Capabilities.SessionBindingOutcomeObserver {
+			plugin.Capabilities.SessionBindingOutcomeObserver = adapter
+		}
+	}
 	if resp.Capabilities.ModelRouter {
 		plugin.Capabilities.ModelRouter = adapter
 	}
@@ -258,12 +268,17 @@ func registerRPCPluginWithOutcome(ctx context.Context, host *Host, id string, cl
 	}
 	if resp.Capabilities.ResponseInterceptor {
 		plugin.Capabilities.ResponseInterceptor = adapter
+		plugin.Capabilities.ResponseInterceptorOmitRequestBodies = resp.Capabilities.ResponseInterceptorOmitRequestBodies
 	}
 	if resp.Capabilities.StreamChunkInterceptor {
 		plugin.Capabilities.StreamChunkInterceptor = adapter
+		plugin.Capabilities.StreamChunkOmitRequestBodiesOnHeaderInit = resp.Capabilities.StreamChunkOmitRequestBodiesOnHeaderInit
 	}
 	if resp.Capabilities.WebSocketResponseObserver {
 		plugin.Capabilities.WebSocketResponseObserver = adapter
+	}
+	if resp.Capabilities.CompactionProvider {
+		plugin.Capabilities.CompactionProvider = adapter
 	}
 	if resp.Capabilities.ThinkingApplier {
 		plugin.Capabilities.ThinkingApplier = rpcThinkingApplier{rpcPluginAdapter: adapter}
@@ -413,6 +428,24 @@ func sanitizePluginRequest(request any) any {
 		req.Metadata = sanitizePluginMetadata(req.Metadata)
 		return req
 	case rpcWebSocketResponseEvent:
+		req.Metadata = sanitizePluginMetadata(req.Metadata)
+		return req
+	case pluginapi.CompactionRequest:
+		req.Metadata = sanitizePluginMetadata(req.Metadata)
+		return req
+	case rpcCompactionRequest:
+		req.Metadata = sanitizePluginMetadata(req.Metadata)
+		return req
+	case pluginapi.CompactionSealRequest:
+		req.Metadata = sanitizePluginMetadata(req.Metadata)
+		return req
+	case rpcCompactionSealRequest:
+		req.Metadata = sanitizePluginMetadata(req.Metadata)
+		return req
+	case pluginapi.CompactionExpandRequest:
+		req.Metadata = sanitizePluginMetadata(req.Metadata)
+		return req
+	case rpcCompactionExpandRequest:
 		req.Metadata = sanitizePluginMetadata(req.Metadata)
 		return req
 	case pluginapi.ExecutorHTTPRequest:
@@ -890,6 +923,14 @@ func (a *rpcPluginAdapter) InterceptStreamChunk(ctx context.Context, req plugina
 	})
 }
 
+func (a *rpcPluginAdapter) ObserveSessionBindingOutcome(ctx context.Context, event pluginapi.SessionBindingOutcomeEvent) error {
+	if a == nil || a.client == nil {
+		return nil
+	}
+	_, errCall := callPlugin[rpcEmptyResponse](ctx, a.client, pluginabi.MethodSessionBindingOutcome, event)
+	return errCall
+}
+
 func (a *rpcPluginAdapter) ObserveWebSocketResponseEvent(ctx context.Context, event pluginapi.WebSocketResponseEvent) error {
 	callbackID, closeCallback := a.openHostCallbackContext(ctx)
 	defer closeCallback()
@@ -898,6 +939,33 @@ func (a *rpcPluginAdapter) ObserveWebSocketResponseEvent(ctx context.Context, ev
 		HostCallbackID:         callbackID,
 	})
 	return errCall
+}
+
+func (a *rpcPluginAdapter) Compact(ctx context.Context, req pluginapi.CompactionRequest) (pluginapi.CompactionResponse, error) {
+	callbackID, closeCallback := a.openHostCallbackContext(ctx)
+	defer closeCallback()
+	return callPlugin[pluginapi.CompactionResponse](ctx, a.client, pluginabi.MethodCompactionCompact, rpcCompactionRequest{
+		CompactionRequest: req,
+		HostCallbackID:    callbackID,
+	})
+}
+
+func (a *rpcPluginAdapter) SealCompaction(ctx context.Context, req pluginapi.CompactionSealRequest) (pluginapi.CompactionSealResponse, error) {
+	callbackID, closeCallback := a.openHostCallbackContext(ctx)
+	defer closeCallback()
+	return callPlugin[pluginapi.CompactionSealResponse](ctx, a.client, pluginabi.MethodCompactionSeal, rpcCompactionSealRequest{
+		CompactionSealRequest: req,
+		HostCallbackID:        callbackID,
+	})
+}
+
+func (a *rpcPluginAdapter) ExpandCompaction(ctx context.Context, req pluginapi.CompactionExpandRequest) (pluginapi.CompactionExpandResponse, error) {
+	callbackID, closeCallback := a.openHostCallbackContext(ctx)
+	defer closeCallback()
+	return callPlugin[pluginapi.CompactionExpandResponse](ctx, a.client, pluginabi.MethodCompactionExpand, rpcCompactionExpandRequest{
+		CompactionExpandRequest: req,
+		HostCallbackID:          callbackID,
+	})
 }
 
 func (a rpcThinkingApplier) ApplyThinking(ctx context.Context, req pluginapi.ThinkingApplyRequest) (pluginapi.PayloadResponse, error) {
